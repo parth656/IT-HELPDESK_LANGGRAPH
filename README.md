@@ -1,50 +1,40 @@
-# IT Helpdesk Assistant with LangGraph
+# IT helpdesk ticket workflow (LangGraph)
 
-An IT-helpdesk assistant project intended to demonstrate a graph-based workflow for handling support questions. The exact ticketing integrations, tools, and model provider should be confirmed from the implementation.
+A small LangGraph workflow that turns an employee's IT problem into a checked reply. It looks like an exercise built around a given specification (five categories, a 90-word limit, a revise loop); the repository does not say where the specification comes from.
 
-## Intended workflow
-
-1. Accept a user support question.
-2. Classify the request or route it to the appropriate workflow.
-3. Retrieve approved troubleshooting guidance or call a configured tool.
-4. Generate a response with relevant context.
-5. Ask for missing information or escalate when confidence is insufficient.
-
-This is a reference workflow, not a claim that each step is already implemented.
-
-## Technology
-
-- Python
-- LangGraph
-- LLM integration and optional retrieval/tools
-
-Use the repository's dependency manifest to verify exact packages and versions.
-
-## Getting started
-
-```bash
-git clone https://github.com/parth656/IT-HELPDESK_LANGGRAPH.git
-cd IT-HELPDESK_LANGGRAPH
-python -m venv .venv
-source .venv/bin/activate
-python -m pip install --upgrade pip
+```text
+START -> classify_ticket -> create_reply -> validate_reply --(accepted, or 2 revisions used)--> END
+                                                  ^   |
+                                                  |   +--(needs improvement)--> improve_reply
+                                                  +-------------------------------------+
 ```
 
-Install documented dependencies, configure model credentials in environment variables, and run the verified application entry point.
+| Node | What it does |
+|---|---|
+| `classify_ticket` | Finds a keyword from `HELP_DESK_DATA` in the ticket text and sets the category (network, software, hardware, security or general), the priority and the team. No keyword means general / low. This is plain keyword matching, not a model. |
+| `create_reply` | Asks Gemini for a polite reply under 90 words that gives a next step. |
+| `validate_reply` | Plain Python checks: at most 90 words, the words "security team" for a critical ticket, and some next-step word such as "will" or "please". It lists all problems in `review_notes`. |
+| `improve_reply` | Asks Gemini to rewrite the reply using the review notes, then goes back to `validate_reply`. At most 2 revisions, after which the last reply is returned with `validation_status` set to `needs_improvement`. |
 
-## Reliability and security
+## Run it
 
-- Do not send passwords, tokens, or sensitive logs to an external model.
-- Limit tools to the minimum permissions required.
-- Require confirmation before destructive actions or account changes.
-- Cite or link approved troubleshooting documentation.
-- Provide an escalation path for unresolved or high-impact issues.
-- Test incorrect, ambiguous, and malicious user requests.
+```bash
+python -m pip install -r requirements.txt
+echo "GEMINI_API_KEY=your-key" > .env
+python solution.py
+```
 
-## Before release
+## Tests
 
-- [ ] Add a graph diagram and example execution trace.
-- [ ] Document tools and state transitions.
-- [ ] Include installation, configuration, and run commands.
-- [ ] Add unit tests and evaluation cases.
-- [ ] Document privacy, logging, and data-retention behavior.
+```bash
+python -m pip install -r requirements-dev.txt
+python -m pytest -q
+```
+
+The tests replace Gemini with a fake model, so they need no key. They cover classification, each validation rule, the revise loop and its limit, and reading Gemini's content blocks. They do not measure reply quality.
+
+## Limits
+
+- Classification is substring matching on a few phrases. "my wifi is down" is not caught (the keyword is "wifi not working"), so it becomes general.
+- The word-based next-step check is crude: any reply containing "team" passes.
+- The validation rules are the only judge of quality; no evaluation of real replies has been done.

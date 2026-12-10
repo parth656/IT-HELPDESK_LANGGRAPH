@@ -1,21 +1,7 @@
-# IT Helpdesk Workflow Notes
+# Workflow notes
 
-## Suggested graph responsibilities
+State (`HelpdeskState` in `solution.py`): `ticket`, `category`, `priority`, `assigned_team`, `reply`, `validation_status` (`accepted` or `needs_improvement`), `review_notes`, `revision_count`.
 
-Map each node to one clear responsibility, such as request validation, intent routing, knowledge retrieval, answer generation, tool execution, and escalation. Document the actual graph in source before treating this list as implemented.
+Routing after `validate_reply` (`route_after_validation`): go to `improve_reply` while the status is `needs_improvement` and `revision_count < MAX_REVISIONS` (2). Otherwise end.
 
-## State and transitions
-
-For each graph state field, record its type, producer, consumer, and whether it can contain sensitive information. Document each conditional edge and the criteria used to select the next node.
-
-## Tool boundaries
-
-- Use read-only tools by default.
-- Require confirmation before destructive actions, access changes, or account modifications.
-- Validate tool inputs and handle timeouts and permission errors.
-- Never pass passwords, tokens, or unnecessary personal data to an external model.
-- Keep a human escalation path for unresolved incidents.
-
-## Testing
-
-Cover common support requests, ambiguous questions, missing knowledge articles, tool failures, repeated routing, and prompt injection. Assert that sensitive actions are not executed without authorization.
+Do not paste passwords, tokens or private logs into a ticket: the text is sent to an external model.
